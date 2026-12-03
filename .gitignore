@@ -1,0 +1,27 @@
+# cse142/.gitignore
+
+# Virt. Env.
+.venv/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Secretjs
+.env
+
+# Editor/OS Clutter
+.vscode/
+.idea/
+*.swp
+*~
+.directory
+.DS_Store
+
+# Other
+*.zip
+lectSlides/
+

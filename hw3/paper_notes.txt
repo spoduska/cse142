@@ -1,0 +1,153 @@
+HW3 REPORT NOTES (reference only, not for submission; pick what fits)
+Short version, in plain terms: how each piece works, what we did, what happened.
+The handout grades quality over quantity, and does not want raw output pasted in.
+Use tables. Put your name at the top and submit a PDF.
+
+=== PARTS TO COVER ===
+
+ 1. Header and short intro: the two datasets, the two yes/no problems, the two models.
+ 2. Files and how the notebook is laid out (point to the README).
+ 3. How the program flows.
+ 4. How Naive Bayes works.
+ 5. How the decision tree works.
+ 6. How the experiments were set up.
+ 7. Dev results: smoothing, shuffling, scikit-learn (one table, three short answers).
+ 8. Test results (one table, plus the votes Naive Bayes confusion matrix).
+ 9. Which method worked best for which problem, and why.
+10. Caveats.
+
+=== THE DATASETS ===
+
+ - Mushroom (UCI id 73): 8124 mushrooms, 22 categorical features, edible (e) or
+   poisonous (p). 4208 e, 3916 p. Missing values: 2480, all in stalk-root.
+ - Congressional Voting Records (UCI id 105): 435 representatives, 16 yes/no votes,
+   democrat or republican. 267 democrat, 168 republican. Missing values: 392.
+ - Split: mushroom 6500 / 812 / 812. Votes 349 / 43 / 43.
+
+=== HOW THE PROGRAM FLOWS ===
+
+ 1. Download each dataset from UCI with ucimlrepo.
+ 2. Replace missing values with "?", so missing is its own category.
+ 3. Shuffle the rows with a fixed seed, then split 80/10/10 into train, dev, test.
+ 4. Fit each model on train.
+ 5. Use dev to compare settings. Score test once at the end.
+ 6. Report accuracy and a confusion matrix (rows = true, columns = predicted).
+
+=== HOW NAIVE BAYES WORKS (our own code) ===
+
+ - The idea: pick the label that makes this row most likely, assuming the features
+   are independent of each other once you know the label.
+ - fit() is "count and divide": how common each label is, and for each label and
+   column, how many times each value appeared.
+ - log_score() starts from the log of the label's probability, then adds the log of
+   P(value | label) for each column.
+ - P(value | label) = (count + alpha) / (label size + alpha * distinct values in column)
+ - Logs are added instead of multiplying probabilities, since multiplying 22 small
+   numbers can round down to zero.
+ - alpha is smoothing. alpha=0 means none: a value never seen with a label makes that
+   label's score negative infinity, which rules it out. alpha=1 gives it a small chance.
+ - predict_one() picks the label with the highest score. predict() does that per row.
+
+=== HOW THE DECISION TREE WORKS (our own code) ===
+
+ - Each node is a dict: "label" (most common label here), "feature" (column to split
+   on, or None at a leaf), "children" (a dict from each value to the next node).
+ - entropy() measures how mixed the labels are (0 = all one label, 1 = even 50/50).
+ - information_gain() is how much a column lowers entropy, weighted by group size.
+ - build() is recursive: stop if the node is pure or no features are left. Otherwise
+   split on the column with the highest gain, and build one child per value.
+ - Each split can have many branches, one per category.
+ - predict_one() walks down from the root. If a row has a value this node never saw in
+   training, it returns the majority label at that node.
+
+=== HOW THE EXPERIMENTS WERE SET UP ===
+
+ - Smoothing: Naive Bayes with alpha=0 and alpha=1 on dev.
+ - Shuffling: train again with the training rows in a new random order, on dev.
+ - scikit-learn: CategoricalNB and DecisionTreeClassifier(criterion="entropy"), on dev.
+   It needs numbers, so each category is turned into an integer first (OrdinalEncoder).
+ - alpha=0 was picked from the dev results (BEST_ALPHA), then test was scored once.
+ - No stopping criteria were tuned. The tree grows until pure or out of features.
+   The handout only says you "might want to" try this, so just say it was not done.
+
+=== WHAT HAPPENED: DEV SET (the first table) ===
+
+                   mushroom   votes
+ NB alpha=0         1.0000    0.9535
+ NB alpha=1         0.9643    0.9302
+ NB shuffled        0.9643    0.9302
+ sklearn NB         0.9643    0.9302
+ Tree               1.0000    0.9535
+ Tree shuffled      1.0000    0.9535
+ sklearn Tree       1.0000    0.9535
+
+ "NB shuffled" and "sklearn NB" both use alpha=1, so compare them to the alpha=1 row.
+
+Does shuffling matter?
+ - No. Every number is identical. Both models only count and compare, so the order
+   of the training rows cannot change anything.
+ - This is about training order only. The data was still shuffled once before splitting.
+
+Does smoothing help?
+ - Not here. No smoothing did better on mushroom: 1.0 against 0.9643.
+ - With alpha=1 on mushroom dev, all 29 mistakes were poisonous called edible (the
+   dangerous direction). Without smoothing, a value never seen with "edible" rules
+   edible out, and on this dataset that turns out to be good evidence.
+ - On votes the gap is one example of 43, so do not claim much there.
+
+How do we compare with scikit-learn?
+ - Dev accuracy matches exactly in all four comparisons.
+ - One difference to mention: scikit-learn's tree splits in two on the integer codes,
+   as if the categories were ordered numbers. Ours has one branch per category.
+
+=== WHAT HAPPENED: TEST SET (the main table) ===
+
+                       Naive Bayes (alpha=0)   Decision tree
+ mushroom (812)              1.0000               1.0000
+ votes (43)                  0.8140               1.0000
+
+Test confusion matrices (rows true, columns predicted):
+ mushroom, both models        e [417   0]    p [  0 395]
+ votes, Naive Bayes    democrat [ 20   7]    republican [  1  15]
+ votes, Decision tree  democrat [ 27   0]    republican [  0  16]
+
+ - Votes Naive Bayes made 8 mistakes, and 7 were democrats called republican.
+ - Votes Naive Bayes fell from 0.9535 on dev to 0.8140 on test. Nothing is broken. It
+   is a small test set, one split, and one example is worth 2.3 points.
+
+=== TAKEAWAYS ===
+
+ - Mushroom: both models got everything right on test. The problem is easy for a model
+   that can use a few strong features.
+ - Votes: the tree did better. A likely reason: votes follow party lines, so they are
+   far from independent, and Naive Bayes counts the same evidence many times.
+ - The tree came out best overall, but the votes score is from only 43 examples.
+
+=== CAVEATS ===
+
+ - Votes dev and test have 43 examples each, so close comparisons there mean little.
+ - One split with one seed. No cross-validation.
+ - alpha was chosen from only two values, 0 and 1.
+ - The tree is unpruned and can memorize training data. It has no stopping criteria.
+ - A 1.0 on a test set means no mistakes on that split, not that the model is perfect.
+
+=== EXTRA FACTS (optional; the notebook does not print these) ===
+
+These came from a separate check, so a grader running the notebook would not see them.
+
+ - First split: mushroom uses odor (gain 0.9077, label entropy 0.9991).
+   Votes uses physician-fee-freeze (gain 0.7172, label entropy 0.9682).
+ - Tree size: mushroom 29 nodes, 24 leaves, depth 4. Votes 55 nodes, 33 leaves, depth 8.
+ - Both trees score 1.0 on their own training data.
+ - Naive Bayes training accuracy at alpha=0 / alpha=1:
+   mushroom 0.9972 / 0.9549, votes 0.9083 / 0.9140.
+ - Test accuracy for scikit-learn: NB mushroom 0.9557, votes 0.8140.
+   Tree mushroom 1.0000, votes 0.9767 (one example of 43 behind ours).
+
+=== CHECKLIST FOR THE SUBMISSION ===
+
+ [ ] Restart kernel and Run All, then check these numbers against the final outputs.
+ [ ] Tables, not pasted output.
+ [ ] Name at the top. Report as a PDF.
+ [ ] hw3.zip contains hw3.ipynb, README.md, and the report PDF.
+ [ ] Leave out README1.md and this file.

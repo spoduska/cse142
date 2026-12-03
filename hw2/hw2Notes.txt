@@ -1,0 +1,87 @@
+jupyter notebook or python code
+
+===
+deliverables:
+- code
+- written report of findings
+    (PDF, 2 pages, graded on quality)
+    maybe typeset using latex? Overleaf (online), TexLive, MacTex (mac),
+    TexStudio (win)
+
+===
+datasets & problems
+    
+spambase dataset from UCI ML repo
+https://archive.ics.uci.edu/dataset/94/spambase
+
+universal declaration of human rights (in zip)
+
+for spambase, use binary classification, use given features to determine whether an email was spam or not
+
+for universal declaration... binary classification to distinguish between english and dutch text
+
+===
+programming and implementation
+
+similar to class example, implement perceptron training, but with better swe
+such that
+- given a training set X, y (matrix where rows are instances and a vector
+  of corresponding labels) and a max num of training iterations, you
+  return appropriate trained weights and biases
+- be able to run that trained model on a test set, and be able to report accuracy and a confusion matrix, given a specific test set
+
+===
+programming and getting comfortable with linear classifiers in scikit-learn
+
+learn how to use sklearn lib, 
+
+SVM class = sklearn.svm.LinearSVC
+logistic regression = sklearn.linear_model.LogisticRegression
+
+read through documentation for classes and look at related examples in docs
+
+===
+feature engineering and extraction
+
+lang identification demo
+ideas:
+- count sequences of two letters: digraphs
+
+===
+experiments
+
+for spamphase dataset, set aside
+    10% for test
+    10% for development
+    rest is training
+
+for human rights text
+    all text is training set
+    collect 20 more sentences in dutch and english for development
+    20 more for testing
+
+include sentences in your turn in
+report results with feature set that you came up with
+also work with letter-count features tried in class
+
+then for both datasets, try perceptron implementation, SVMs and logistic regression.
+may want to try different hyperparameters
+- how many iterations of perceptron training work well on development set
+- should you shuffle training data?
+- what kinds of regularization seem sensible for logistic regression?
+- how about setting C for the SVM?
+
+===
+report
+
+include explanation of written code, rationale for features designed, and
+explanation for what happened in experiments.
+explain what methods work best for what
+describe modesl and experimental procedure
+provide results on test sets, maybe tables or graphs
+
+===
+deliverables: in a .zip
+    code
+    readme
+    pdf report

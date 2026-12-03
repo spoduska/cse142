@@ -1,0 +1,463 @@
+HW2 REPORT NOTES (reference only; 2-3 pages, so pick what fits)
+Short version, in plain terms: how each piece works, what we did, what happened.
+Numbers are from the saved notebook outputs. Re-check after the final Run All
+(the L1 numbers especially, since that line changed to l1_ratio=1).
+
+=== HOW THE PROGRAM FLOWS ===
+
+ 1. Load the data (Spambase from UCI, or the English/Dutch sentence files).
+ 2. Turn each example into a row of numbers (the email already comes as 57 numbers;
+    a sentence is turned into numbers by the feature functions).
+ 3. Split into train / dev / test. Spambase: 80/10/10 at random with a fixed seed.
+    Language: the UDHR is train, and we collected 20+20 sentences each for dev and test.
+ 4. Standardize: for each feature, subtract the average and divide by the spread, using
+    only the training data. This keeps one huge feature from drowning out the rest.
+ 5. Train a model on train, try settings on dev, and score test only once at the end.
+ 6. Report accuracy (fraction right) and a confusion matrix (which mistakes were made).
+
+=== HOW THE PERCEPTRON WORKS (our own code) ===
+
+ - It keeps one weight per feature plus a bias. To guess, it multiplies each feature by
+   its weight, adds them up, adds the bias, and answers +1 if the total is positive, else -1.
+ - It starts with all weights at zero and learns by correcting mistakes: look at one
+   example; if the guess is right, do nothing; if it is wrong, nudge the weights toward
+   that example (add it if the answer should be +1, subtract it if -1).
+ - One full pass through the training data is an epoch. We repeat for up to N epochs, and
+   stop early if a whole pass has no mistakes.
+ - Shuffling means going through the examples in a new random order each epoch.
+ - If the two classes can be split by a straight line (English vs Dutch can), it
+   eventually stops making mistakes. If not (Spambase), it never settles, keeps
+   adjusting forever, and what we get is just wherever it was when time ran out.
+ - fit(X, y) returns the weights and bias; predict(X) gives answers; accuracy() and
+   confusion() score them.
+
+=== HOW THE SCIKIT-LEARN MODELS WORK ===
+
+ - LinearSVC (SVM): also finds a straight dividing line, but picks the one with the
+   widest empty gap between the two classes, not just any line that works.
+ - LogisticRegression: also a straight line, but it turns the score into a probability
+   ("85% spam") and picks weights that make the training answers as likely as possible.
+ - Both are given a penalty for large weights (regularization) so they don't over-trust
+   the training data. C controls this: small C = strong penalty (simpler model),
+   large C = weak penalty (fits the training data more closely).
+ - L2 penalty shrinks all weights a little. L1 penalty pushes unimportant weights to
+   exactly zero, so it also acts as feature selection.
+ - Both converge to the same answer every run (no shuffling randomness), unlike the Perceptron.
+ - run_sklearn() just wraps them so they are scaled and scored exactly like the Perceptron.
+
+=== HOW THE LANGUAGE FEATURES WORK ===
+
+Idea: English and Dutch differ in common little words, common letter pairs, and word length.
+ - "letters": for each character, what fraction of the sentence's letters it is.
+ - "mine" (24 numbers per sentence):
+     12 word features: how much of the sentence is each of
+       the, of, and, to, which, that / de, het, een, van, niet, ook
+     11 pair features: how often each letter pair shows up per letter
+       th, wh, sh, ck, ou / ij, ui, oe, aa, uu, ch
+     1 feature: average word length
+ - Fractions, not raw counts: the training sentences are long and the test ones short, so
+   raw counts would not be comparable.
+ - Letters only (no spaces or punctuation): the UDHR files have spaces around punctuation
+   ("freedom , justice") and the test sentences do not.
+ - "article"/"artikel" removed: they are just headings in the UDHR files.
+ - Weakness: "of" is also a Dutch word (it means "or"), so it is a weaker clue than it looks.
+
+=== WHAT WE TRIED AND WHAT HAPPENED ===
+
+Final test accuracy (the main table)
+                 Perceptron   SVM     LogReg
+ spambase          0.9348    0.9413   0.9435
+ lang letters      0.9500    1.0000   1.0000
+ lang mine         1.0000    1.0000   1.0000
+
+ - Spambase: all three land around 93-94%, and the three are about 4 emails apart out of
+   460. Fair summary: similar, with the SVM and LogReg a little ahead.
+ - English vs Dutch: nearly perfect for everything. The only misses were two sentences by
+   the Perceptron with the letters features. It is only 40 test sentences, so one
+   sentence is 2.5 points.
+
+Perceptron on Spambase
+ - Scaling mattered most: 0.90 with it, 0.55 without. Spambase features have very
+   different sizes (some are tiny percentages, some are counts in the hundreds), and the
+   big ones overwhelm the updates until they are standardized.
+ - Epochs: 1 pass is too few (0.84); about 5-20 passes work (about 0.90-0.91); at 50 it
+   got slightly worse, since it never settles and just keeps the latest weights.
+ - Shuffling helped a bit, but the results move around depending on the shuffle order
+   (10 seeds: average 0.883, from 0.83 to 0.91). That is why it looks less steady
+   than the other two.
+
+Perceptron on English vs Dutch
+ - It reached 100% on the training sentences within 5 passes, because the two languages
+   are separable with these features. Scaling helped the letters version most (0.78 -> 0.90).
+ - letters vs mine on dev: 0.90 vs 0.925, which is one sentence, so no real difference.
+
+SVM and LogReg, choosing C (Spambase, dev)
+ - Very small C is too restrictive (0.001: LogReg 0.88). From C = 0.1 up to 100 it is
+   flat at about 0.92, so the exact value hardly matters. We used C = 1.
+ - On the language data C barely matters either.
+
+L1 vs L2 (LogReg)
+ - L2 was as good or better everywhere, so we kept it.
+ - L1 does drop features: for letters only about 12 of the 256 letters stayed in
+   use, and for mine about 13 of 24. With a very small C (0.01) L1 removed every
+   feature and the model could only guess (0.50).
+
+What 'mine' got wrong (dev)
+ - A few English sentences, e.g. "Green, unroasted coffee is traded as an agricultural
+   commodity." None of our English words or letter pairs appear in it, so the model has
+   nothing pointing to English. A longer list of words and pairs would likely fix this
+   (future work; not done).
+
+=== TAKEAWAYS ===
+
+ - Spambase: the SVM and logistic regression are a little better and steadier than the Perceptron.
+ - English vs Dutch: easy; almost any of these models does well. The features matter more
+   than the model, and 24 hand-picked features did as well as 256 generic ones.
+ - Standardizing the features mattered more than which model we chose.
+
+=== CAVEATS ===
+
+ - Language dev/test sets are tiny (40 sentences), so differences there are not meaningful.
+ - Training text (formal UDHR) is written differently from dev/test (encyclopedia, short).
+ - One Spambase split, and one shuffle seed for the Perceptron's test score.
+ - The differences between nearby C values are within noise.
+
+
+
+#######################################################################
+#######################################################################
+LONGER VERSION (full notes, original detail)
+#######################################################################
+#######################################################################
+
+HW2 REPORT NOTES  (reference for writing the paper; not for submission)
+=======================================================================
+
+Assignment asks the report to include: an explanation of the code, the rationale for
+the features, an explanation of what happened in the experiments, which methods worked
+best for which problems, the models and experimental procedure, and test-set results
+in tables/figures. Half the grade is the report. Put your name at the top. Notes say
+about 2 pages, so be selective. Quality over quantity. Do NOT paste raw output;
+use tables/figures.
+
+All numbers below come from the saved notebook outputs. Re-run Run All before quoting
+anything, in case a number changes (esp. the L1 table, since the code line was changed).
+
+
+-----------------------------------------------------------------------
+1. SUGGESTED STRUCTURE
+-----------------------------------------------------------------------
+ 1. Introduction (2-3 sentences): the two tasks, the three models.
+ 2. Data and experimental procedure
+ 3. Implementation (Perceptron, evaluation, sklearn use)
+ 4. Feature design for English vs Dutch
+ 5. Results (dev experiments, then test table)
+ 6. Discussion: what worked best where, and why
+ 7. Limitations / honest caveats (short)
+
+Figures/tables worth including (pick the best 3-4, space is tight):
+ - TABLE A: final test accuracy, 3 models x 3 datasets (section 5.1 below). Must-have.
+ - TABLE B: Perceptron on Spambase: scaled vs unscaled (shuffle on/off).
+ - FIGURE: dev accuracy vs number of epochs (Perceptron) for Spambase.
+ - FIGURE or TABLE: dev accuracy vs C for SVM / LogReg (Spambase).
+ - Optional: confusion matrix for the best Spambase model.
+
+
+-----------------------------------------------------------------------
+2. DATA AND PROCEDURE (what to describe)
+-----------------------------------------------------------------------
+Spambase (UCI id 94):
+ - 4601 emails, 57 numeric features, binary label (spam = +1, not spam = -1).
+ - Random split with fixed seed (SEED = 42): 3681 train / 460 dev / 460 test (80/10/10).
+ - Spam rate is similar in each split: 39.9% train, 37.0% dev, 38.3% test.
+ - Standardization (subtract mean, divide by std) is fit on TRAIN ONLY, then applied
+   to dev and test. This avoids leaking information from dev/test into training.
+
+English vs Dutch:
+ - Train: Universal Declaration of Human Rights, one sentence per line:
+   68 English + 70 Dutch = 138 sentences.
+ - Dev: 20 English + 20 Dutch. Test: 20 English + 20 Dutch. Collected by
+   collect_sentences.py (from Wikipedia, per the script's docstring; double-check
+   the script before describing the source). Sentences are included in the submission.
+ - Label: English = +1, Dutch = -1.
+ - Two feature sets:
+     "letters": fraction of letters that each character makes up (256 entries, one per
+                codepoint < 256). The class demo used raw counts; mine divides by the
+                total so sentence length doesn't matter (see reason below).
+     "mine":    24 engineered features (see section 4).
+
+Procedure: choose hyperparameters on DEV only; score TEST once at the end with the
+chosen settings. Test was not used for any decision. (Be able to say this plainly.)
+
+Metrics: accuracy and 2x2 confusion matrix (rows = true, cols = predicted, order -1,+1).
+
+Models and the settings finally used:
+ - Perceptron (own implementation): 10 epochs, shuffle each epoch, seed 0, scaled features.
+ - LinearSVC: C = 1, max_iter = 10000, scaled features.
+ - LogisticRegression: C = 1, L2 penalty (default), max_iter = 1000, scaled features.
+
+
+-----------------------------------------------------------------------
+3. IMPLEMENTATION POINTS (the "explanation of the code" part)
+-----------------------------------------------------------------------
+Perceptron class:
+ - fit(X, y) takes the training matrix and +1/-1 labels, plus a max number of epochs,
+   and returns the trained object holding weights and bias (as the assignment requires).
+ - Update rule: on a mistake, w <- w + y*x and b <- b + y. Prediction is +1 if
+   w.x + b > 0, else -1.
+ - Stops early if an epoch has zero mistakes (only possible if data is separable).
+ - Options: shuffle order each epoch (seeded random generator), verbose per-epoch
+   mistake counts.
+ - predict(X); separate accuracy() and confusion() functions; evaluate() prints both.
+ - Weights start at zero.
+Other code:
+ - standardize() (train-only statistics, guards against zero std),
+   split_80_10_10(), load_data() as a single entry point for both datasets,
+   run() for Perceptron experiments, run_sklearn() so SVM/LogReg are evaluated exactly the
+   same way, test_scores() for the final test run.
+ - Mention the README explains how to run each variant.
+
+
+-----------------------------------------------------------------------
+4. FEATURE DESIGN FOR ENGLISH VS DUTCH (rationale)
+-----------------------------------------------------------------------
+Hypothesis: the two languages differ in (a) very common function words, (b) common
+letter pairs (digraphs), and (c) word length (Dutch has more long compound words).
+"mine" has 24 features:
+ - 12 function-word features: fraction of words equal to each of
+     English: the, of, and, to, which, that
+     Dutch:   de, het, een, van, niet, ook
+ - 11 digraph features: occurrences per letter, counted inside words only
+     English: th, wh, sh, ck, ou
+     Dutch:   ij, ui, oe, aa, uu, ch
+ - 1 feature: average word length (letters per word).
+Design choices worth justifying in the paper:
+ - Features are FRACTIONS (per word or per letter), not raw counts. Why: the training
+   sentences (UDHR) are long and the dev/test sentences are short. Raw counts would
+   have a different scale in training than in testing.
+ - Only letters are counted (punctuation, digits, spaces dropped). Why: the UDHR files
+   have spaces around punctuation ("freedom , justice"), the Wikipedia sentences don't.
+   Counting spaces/commas would have made train and test look different for a reason
+   that has nothing to do with language.
+ - "article"/"artikel" removed: they appear only as headings in the UDHR training text
+   and would be an artifact (a model could learn "article" = English).
+ - Digraphs are counted within words, not across word boundaries.
+ - Caveat to admit: "of" is also a Dutch word (it means "or"), so that feature is a
+   weaker English signal than it looks. "ch" and "ou" also occur in both languages.
+Same letters-vs-mine idea in the letters baseline: it was changed to fractions of
+letters (not raw codepoint counts) for the same train/test length reason.
+
+
+-----------------------------------------------------------------------
+5. RESULTS
+-----------------------------------------------------------------------
+
+5.1 FINAL TEST ACCURACY (use as the main results table)
+
+ dataset         Perceptron   SVM      LogReg
+ spambase         0.9348      0.9413   0.9435
+ lang letters     0.9500      1.0000   1.0000
+ lang mine        1.0000      1.0000   1.0000
+
+Test confusion matrices (rows true, cols predicted, order [-1, +1]):
+ spambase  Perceptron [[273 11] [19 157]]
+ spambase  SVM        [[276  8] [19 157]]
+ spambase  LogReg     [[277  7] [19 157]]
+ lang letters Perceptron [[18 2] [0 20]]   (2 Dutch sentences called English)
+ all other language models: perfect, [[20 0] [0 20]]
+
+Observations on the test table:
+ - Spambase: LogReg 0.9435 > SVM 0.9413 > Perceptron 0.9348. The spread between best
+   and worst is 0.9 points, about 4 emails out of 460. The standard error of an accuracy
+   near 0.94 on 460 examples is about 1.1 points, so these three are NOT clearly
+   different from each other. Say "similar" and note that the sklearn models were
+   slightly better, rather than claiming a winner.
+ - Spambase false-negative (spam called not-spam) count is 19 for all three models, and
+   the models differ only in false positives (11 / 8 / 7 non-spam called spam). Worth a
+   sentence: LogReg/SVM avoid a few of the costly mistakes (legit email flagged as spam).
+ - Language: 40 test sentences, so one sentence = 2.5 points. Everything is at or near
+   100%. The only error is the letters-Perceptron (2 sentences). Do not over-interpret.
+
+5.2 PERCEPTRON EXPERIMENTS (dev set, Spambase) 
+
+Scaling and shuffling (10 epochs):
+ scaled,   shuffled:     train 0.9104  dev 0.9043
+ scaled,   not shuffled: train 0.8854  dev 0.8891
+ unscaled, shuffled:     train 0.5534  dev 0.5522
+ unscaled, not shuffled: train 0.6713  dev 0.7130
+ => Standardizing features is by far the biggest effect (about +35 points dev). Reason:
+    Spambase features have very different ranges (word/char frequencies vs. run-length
+    features that are in the hundreds or thousands), so the large-valued features
+    dominate the updates and swamp the others.
+ => Shuffling helps a bit (0.9043 vs 0.8891 scaled), but see noise below.
+
+Number of epochs (scaled, shuffled), Spambase:
+ epochs  train   dev
+   1     0.8748  0.8413
+   5     0.9017  0.9109
+  10     0.9104  0.9043
+  20     0.9147  0.9022
+  50     0.8832  0.8978
+ => 1 epoch is clearly not enough. Dev is about 0.90-0.91 from 5 epochs onward.
+ => Train accuracy goes DOWN at 50 epochs (0.8832 vs 0.9147 at 20). Explanation: the data
+    is not linearly separable, so the Perceptron never stops making mistakes and the
+    weights keep bouncing around. Also, my implementation returns the weights from the
+    LAST epoch, not the best one, so more epochs does not guarantee a better model.
+    (Mention as a limitation / possible improvement: averaged perceptron, or keep the
+    best weights.)
+
+Run-to-run noise (10 shuffle seeds, scaled, 10 epochs), Spambase dev:
+ mean 0.8830, std 0.0252, min 0.8304, max 0.9130
+ => The shuffle order changes accuracy by a few points. So differences of ~2 points
+    between Perceptron settings (shuffle on/off, 5 vs 10 epochs) are within noise.
+    Important point: it also explains why the Perceptron looks worse and less stable than
+    SVM / LogReg, which are deterministic given the data.
+ => Note the final test run used seed 0 only (test 0.9348), one draw from that spread.
+    Say so, rather than treating it as THE Perceptron accuracy.
+
+5.3 PERCEPTRON ON LANGUAGE DATA (dev, 40 sentences)
+
+ letters, scaled:    train 1.0000  dev 0.9000
+ letters, unscaled:  train 0.9203  dev 0.7750
+ mine,    scaled:    train 1.0000  dev 0.9250
+ mine,    unscaled:  train 0.9638  dev 0.9000
+ Epochs: reaches 100% training accuracy by epoch 5 for both feature sets, and more
+ epochs change nothing.
+ => Training data is linearly separable (138 sentences), so the Perceptron converges.
+ => Scaling again helps (letters: 0.775 -> 0.900), because the letter fractions are all
+    tiny numbers (~0.01-0.1) and standardizing puts rare and common letters on equal footing.
+ => With 40 dev sentences, 0.90 vs 0.925 is ONE sentence. No real difference between
+    the two feature sets on dev.
+ Dev confusion matrices (Perceptron, scaled, 10 epochs):
+   letters [[18 2] [2 18]]      mine [[20 0] [3 17]]
+
+5.4 SVM AND LOGISTIC REGRESSION
+
+Default settings, dev accuracy (scaled):
+ dataset        SVM     LogReg
+ spambase       0.9196  0.9196
+ lang letters   0.9750  0.9750
+ lang mine      0.9500  0.9750
+
+Sweep of C (dev accuracy), Spambase:
+   C      SVM     LogReg
+  0.001   0.9087  0.8783   <- too much regularization, underfits (train also drops to 0.876 for LogReg)
+  0.01    0.9152  0.9065
+  0.1     0.9196  0.9239
+  1       0.9196  0.9196
+  10      0.9217  0.9217
+  100     0.9217  0.9239
+ => Accuracy rises with C and levels off around C = 0.1 to 10 (about 0.92). Differences
+    among the larger C values are 1-2 emails of 460: noise. Chosen C = 1 (a middle value
+    in the flat region; with no real difference I stayed with the default).
+ => Train accuracy hardly changes with C (0.93), so the models are not overfitting;
+    train and dev are close (0.93 vs 0.92). This is a bias/underfit-limited problem:
+    a linear model on these features tops out around 92-94%.
+
+Sweep of C, language data (dev): 
+ letters: C >= 1 gives 0.975 for both models; C <= 0.1 is equal or lower (0.95-0.975).
+ mine:    dev bounces between 0.95 and 0.975 with no pattern (one sentence per step).
+ => C barely matters for the language task; I used C = 1.
+
+L2 vs L1 for logistic regression (dev accuracy, number of weights set to exactly 0):
+   dataset        C     L2 dev  L1 dev  L1 zero weights
+   spambase      0.01   0.9065  0.8913   30 of 57
+   spambase      0.1    0.9239  0.9196    7 of 57
+   spambase      1      0.9196  0.9196    0 of 57
+   spambase      10     0.9217  0.9239    0 of 57
+   lang letters  0.01   0.9500  0.5000  256 of 256
+   lang letters  0.1    0.9500  0.9250  248 of 256
+   lang letters  1      0.9750  0.9500  244 of 256
+   lang letters  10     0.9750  0.9500  243 of 256
+   lang mine     0.01   0.9500  0.5000   24 of 24
+   lang mine     0.1    0.9500  0.9250   15 of 24
+   lang mine     1      0.9750  0.9250   11 of 24
+   lang mine     10     0.9750  0.9250    8 of 24
+ => L2 is equal or better than L1 on every row. L1's benefit is feature selection:
+    at C = 0.1 it keeps only ~50 of 57 Spambase features at nearly the same dev accuracy
+    (0.9196 vs 0.9239), and keeps only ~13 of the 24 'mine' features.
+ => At C = 0.01 L1 on the language data zeroes EVERY weight, so the model predicts one
+    class for everything (0.5000 = chance). Too much regularization. Good example for
+    explaining what C means (smaller C = stronger regularization).
+ => For 'letters', L1 kept only ~12 of 256 letters, i.e. a handful of letters separate
+    English from Dutch. (If you want to name them, look at the nonzero coef_ entries and
+    chr() of the index. Optional; not done in the notebook.)
+ => Why L2 was chosen: default, best-or-tied accuracy, and no feature loss; there's no
+    need for sparsity with only 57 / 24 features.
+
+5.5 ERROR ANALYSIS, 'mine' features (dev)
+ Perceptron missed 3 English sentences; LogReg missed 1 (the first below):
+   - "Green, unroasted coffee is traded as an agricultural commodity."
+   - "Peak "b" now became known as Peak XV."
+   - "Some bakers have starters many generations old, which are said to have a special
+      taste or texture."
+ Common cause: all are English sentences with few or none of the 6 English function words
+ or 5 English digraphs, so the model has little evidence for English and defaults toward
+ Dutch. (Never mislabeled Dutch: 20/20.) This is a coverage problem of the hand-built
+ features. Possible improvements (NOT done, mention as future work): add more English
+ function words (a, as, are, have, with, for, it, was, by) and more Dutch ones (en, dat,
+ op, met, voor, zijn), more digraphs (ea, ee, oo, sch), or combine 'mine' with 'letters'.
+ Note this was found on the dev set, which is the right place to learn it from.
+ Interesting point: the improved test results for 'mine' (100%) happened WITHOUT
+ these fixes; the sentences just happened to be easier. Be careful not to say the
+ features are "better" than letters based on this.
+
+
+-----------------------------------------------------------------------
+6. DISCUSSION POINTS / ARGUMENTS
+-----------------------------------------------------------------------
+Which method worked best where:
+ - Spambase: LogReg ~ SVM > Perceptron, by about 1 point on test and 2-3 points on dev;
+   the gap is small relative to noise but consistent in direction on dev and test.
+   The Perceptron is also the least stable (std 2.5 points over shuffle seeds).
+ - Language ID: every model is at or near 100% test accuracy. The task is easy and
+   (almost) linearly separable; the choice of model hardly matters. Features matter more:
+   the 24 'mine' features matched the 256 'letters' features, so a small, well-chosen
+   feature set can be as good as a big generic one, and is easier to interpret.
+ - Why the sklearn models beat the Perceptron on non-separable data: the Perceptron
+   updates on every mistake and never settles (last-epoch weights), whereas SVM/LogReg
+   optimize a loss with regularization and converge to a single solution. SVM maximizes
+   the margin; LogReg minimizes log loss. They give nearly identical results here.
+ - Regularization: moderate C works; too strong (C = 0.001) underfits Spambase; L1 at
+   tiny C collapses. L1 does feature selection, but costs a little accuracy.
+ - Preprocessing matters more than model choice for the Perceptron: scaling was worth
+   +35 points on Spambase and +12 on 'letters'.
+ - Language data is separable => the Perceptron converges in <5 epochs; Spambase is not
+   => it never converges.
+
+Method points to state clearly:
+ - Hyperparameters picked on dev, test used once.
+ - Scaler fit on train only.
+ - Results for the Perceptron come from a single seed; dev std over seeds is 0.025.
+
+
+-----------------------------------------------------------------------
+7. LIMITATIONS / HONEST CAVEATS (a short paragraph)
+-----------------------------------------------------------------------
+ - Language dev/test sets are only 40 sentences each: one sentence is 2.5 points, so
+   differences between models/feature sets on the language task are not statistically
+   meaningful. Spambase dev/test (460 each) are more reliable but still have a standard
+   error of about 1 point.
+ - Training text (UDHR: formal, legal, long sentences) differs in style from the
+   dev/test sentences (encyclopedia style, short). The test results show the models
+   generalize across that, but the distribution shift is a reason not to expect 100% in
+   general.
+ - Single split for Spambase (no cross-validation); single Perceptron seed on test.
+ - The Perceptron returns last-epoch weights, not best/averaged weights.
+ - Only linear models and two feature sets were tried. Did not try combining feature sets,
+   other n-grams, or dropping low-value features.
+ - Dev-set hyperparameter choices between neighboring C values are within noise, so
+   "best C" is not a strong claim; say "any C in the range 0.1-10 works".
+
+
+-----------------------------------------------------------------------
+8. PRACTICAL CHECKLIST FOR THE SUBMISSION
+-----------------------------------------------------------------------
+ [ ] Fix the L1 line (l1_ratio=1) and re-run the whole notebook top to bottom
+     (restart kernel -> Run All) so saved outputs are clean and consistent.
+ [ ] Re-check numbers in this file against the final outputs.
+ [ ] Make the figures/tables from the numbers in section 5 (matplotlib or LaTeX/Excel).
+ [ ] Name at the top of the PDF; PDF (not .docx).
+ [ ] Zip (hw2.zip): hw2.ipynb, README.md, requirements.txt, the 4 dev/test .txt files,
+     universal-declaration/ folder, (collect_sentences.py optional), report PDF.
+ [ ] README update: scikit-learn >= 1.8 needed for l1_ratio (requirements.txt says >=1.5).

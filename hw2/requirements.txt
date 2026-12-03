@@ -1,0 +1,5 @@
+numpy>=2.0
+scikit-learn>=1.5
+ucimlrepo>=0.0.7
+jupyterlab>=4.0
+ipykernel>=6.0

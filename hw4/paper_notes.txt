@@ -1,0 +1,180 @@
+HW4 REPORT NOTES (reference only, not for submission; pick what fits)
+The handout says the writeup "can be fairly short". Plain terms: how the code
+works, what we did, what happened. Use tables and the plots, not pasted output.
+Put your name at the top and submit a PDF.
+
+=== PARTS TO COVER (from the handout's Report section) ===
+
+ 1. Header and short intro: two datasets, three clustering methods.
+ 2. Quick prose description of how the code works.
+ 3. How my K-Means compares with scikit-learn's.
+ 4. Animals: how many clusters, and why.
+ 5. A visualization of the clusterings (the animals plots).
+ 6. Animals: which animals these might be.
+ 7. Newsgroups with 20 clusters: do posts hang together by newsgroup?
+ 8. Newsgroups: which newsgroups cluster together?
+ 9. Newsgroups: counts vs tf-idf, do the results differ?
+10. Caveats.
+
+=== THE DATASETS ===
+
+ - Animals (hw4_dataset.csv): 1000 animals, 2 columns, weight (kg) and
+   length (cm). No species labels.
+ - Newsgroups: the mini version of 20 Newsgroups from the UCI zip. 2000 posts,
+   100 from each of 20 groups. The handout allows sampling down.
+ - Header lines are removed if they have a colon and come before the first
+   blank line (the handout's rule).
+ - Two vector versions, both with default settings: CountVectorizer (bag of
+   words) and TfidfVectorizer. Both are 2000 posts x 41488 words.
+
+=== HOW THE CODE WORKS ===
+
+ - MyKMeans(n_clusters, max_iters) with fit(X) and predict(X), as the handout
+   asks. The parameters are the means, one point per cluster.
+ - fit(): pick k random rows of X as the starting means. Then repeat:
+     assign step: each point joins its closest mean (predict).
+     update step: each mean moves to the average of its points.
+   Stop when no point changes cluster, or after max_iters.
+ - predict(): the index of the closest mean for each row, 0 to k-1.
+ - Distances use |x - m|^2 = |x|^2 - 2 x.m + |m|^2, which is one matrix
+   multiply instead of a loop over means. On the newsgroup vectors this was
+   about 20x faster (0.6 s vs 11.5 s per step).
+ - An empty cluster keeps its old mean.
+ - seed only fixes the random start, so results repeat.
+ - scikit-learn's KMeans and GaussianMixture are run on the same data.
+ - GMM on newsgroups uses covariance_type="diag", since a full covariance
+   would be 41488 x 41488 per cluster.
+
+=== MY K-MEANS VS SCIKIT-LEARN ===
+
+ - Animals: identical. Same 5 means, and the crosstab shows every animal in
+   the matching cluster (one 200 per row).
+ - Newsgroups: different clusters, because the starts differ. Mine picks
+   random rows; scikit-learn uses a smarter start (k-means++).
+ - Starting points matter: on the animals, a single random start found the
+   right 5 groups for only 3 of 10 seeds (see extra facts). Seed 42 works.
+
+=== ANIMALS: HOW MANY CLUSTERS ===
+
+ - 5. The raw scatter plot shows 5 separate groups with clear gaps.
+ - All three methods find the same 5 groups, and each has exactly 200
+   animals, which looks like 5 species with 200 measured each.
+
+ Means (weight kg, length cm), the same for all three methods:
+     5.6   119.8
+     8.6    85.1
+    24.4   146.6
+   243.4   293.6
+   349.2   261.7
+
+ - The 24 kg group is a thin diagonal streak: longer ones are heavier.
+   GMM can fit that stretched shape. K-Means assumes round clusters, but the
+   groups are so far apart that it doesn't matter here.
+
+=== ANIMALS: WHICH ANIMALS ===
+
+ - Your call. The handout says there's no right answer.
+ - Two small (6-9 kg, 85-120 cm), one medium (24 kg, 147 cm), two large
+   (245-350 kg, 260-295 cm). Look up real sizes for a few guesses.
+ - The class starter file (vectorize.py) calls them "totally real animals",
+   so the data is likely made up. Any reasonable guess is fine.
+
+=== NEWSGROUPS: DO POSTS HANG TOGETHER? ===
+
+ Perfect would be 20 clusters of 100, each one newsgroup. None come close.
+
+ Counts (bag of words):
+ - Clusters mostly follow post LENGTH, not topic. For sklearn K-Means:
+     935 posts, median 85 words
+     618 posts, median 189 words
+     229 posts, median 345 words
+     125 posts, median 523 words
+     10 clusters of 1 post, each a long post (700 to 11000 words)
+   (the medians come from a separate check, see extra facts)
+ - Why: raw counts grow with length, and the most common words (the, of,
+   and) are in every post, so long posts are far from everything.
+ - My K-Means is more even (biggest 499 and 425, 4 one-post clusters) but
+   still mixes topics in every big cluster.
+
+ TF-IDF:
+ - Real topic clusters appear. tf-idf scales down words that are in every
+   post, so topic words matter more, and each post vector has length 1, so
+   long posts no longer stand out.
+ - There are still 1-2 catch-all clusters (sklearn: 948 and 575 posts).
+
+=== NEWSGROUPS: WHICH CLUSTER TOGETHER (tf-idf) ===
+
+ sklearn K-Means (GMM is almost the same):
+   130 posts: rec.sport.hockey 60, rec.sport.baseball 52
+    33 posts: sci.space 24
+    35 posts: comp.os.ms-windows.misc 24, comp.windows.x 6
+    43 posts: comp.sys.ibm.pc.hardware 18, sci.electronics 9, mac 4
+    29 posts: talk.religion.misc 18, alt.atheism 11
+    40 posts: talk.religion.misc 14, talk.politics.guns 14, politics.misc 11
+   948 posts: comp.graphics 77, misc.forsale 77, comp.windows.x 72 (mixed)
+   575 posts: soc.religion.christian 72, sci.crypt 59, mideast 59 (mixed)
+
+ My K-Means:
+   124 posts: rec.sport.hockey 65, rec.sport.baseball 48
+   100 posts: sci.space 46
+    65 posts: comp.os.ms-windows.misc 38, ibm.pc.hardware 13, windows.x 9
+    57 posts: talk.politics.guns 26, politics.misc 16, religion.misc 14
+    14 posts: talk.politics.mideast 14 (the only pure cluster)
+    20 posts: sci.electronics 13
+    23 posts: rec.motorcycles 12
+   745 posts and 559 posts: mixed catch-alls
+
+ Pairs that keep landing together:
+ - hockey + baseball (both sports, shared words like game, team, season)
+ - the comp.* groups (windows, pc hardware, mac, graphics)
+ - religion.misc + atheism, and sometimes christian
+ - politics.guns + politics.misc (+ religion.misc)
+ Groups that stand alone best: sci.space, politics.mideast, ms-windows.misc.
+
+=== GMM VS K-MEANS ===
+
+ - Animals: same 5 groups as K-Means.
+ - Newsgroups: almost identical to sklearn K-Means (every cluster size
+   within 18 posts, same top newsgroups). scikit-learn's GaussianMixture starts from a K-Means result
+   by default (init_params="kmeans"), and likely barely moves from there in
+   41488 dimensions.
+
+=== CAVEATS ===
+
+ - Mini dataset (2000 posts), not the full 19997.
+ - One random start per method, one seed. Different seeds give different
+   newsgroup clusters.
+ - Default vectorizer settings: no stop word removal, no word limits.
+ - GMM on newsgroups is diagonal-covariance only.
+ - Cross-posted articles belong to more than one group; each post is
+   labeled only by the folder it came from.
+
+=== EXTRA FACTS (optional; the notebook does not print these) ===
+
+These came from separate checks, so a grader running the notebook won't
+see them.
+
+ - Random start sensitivity (animals, k=5, single run, seeds 0-9): 3 of 10
+   found the 5 groups (inertia 190129, same as sklearn). The rest got stuck
+   between about 258000 and 1410000, e.g. merging the two big groups.
+ - Full dataset: 19997 posts, 169027 words with CountVectorizer. As a
+   normal array that is about 27 GB, and GaussianMixture refuses sparse
+   input. That's why the mini version is used.
+ - Post length: the cluster medians in the counts section above come from
+   this check. The median post overall is 152 words.
+ - Run times on the newsgroups: my K-Means 41 s on counts (40 iterations),
+   8.5 s on tf-idf (14 iterations). sklearn KMeans about 9 s, GMM about 10 s.
+ - 8 of the 2000 files can't be read as UTF-8, so files are opened as
+   latin-1.
+ - 90 header lines have no colon (wrapped lines like long References lists),
+   so by the handout's rule they stay in the text.
+
+=== CHECKLIST FOR THE SUBMISSION ===
+
+ [ ] Restart kernel and Run All, then check these numbers against the outputs.
+ [ ] Delete the empty last cell.
+ [ ] Plots in the report: raw animals scatter, and the 3 clustering plots.
+ [ ] Name at the top. Report as a PDF.
+ [ ] Put the report PDF in hw4/hw4/, then zip that folder as hw4.zip:
+     hw4.ipynb, README.md, hw4_dataset.csv, mini_newsgroups/, report PDF.
+ [ ] This file and hw4.pdf stay out (they're in the outer hw4/ folder).
