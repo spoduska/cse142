@@ -1,0 +1,9 @@
+try different parameters (network shapes, activation functions, numbers of epochs) for training. Write down which ones you tried that have the lowest losses and the highest classification accuracy
+
+Write the function negative_log_probability_for_sequence, which calculates how many bits of suprisal the trained model associates with the given sequence.
+
+Demonstrate that the model is less surprised for the actual sentences in the test set than it is for the shuffled versions of the sentences in the test set.
+
+Write teh function sample_from_model, which samples from your trained model and returns a sequence of strings that are one possible output from your language model
+
+
