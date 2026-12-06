@@ -7,3 +7,241 @@ Demonstrate that the model is less surprised for the actual sentences in the tes
 Write teh function sample_from_model, which samples from your trained model and returns a sequence of strings that are one possible output from your language model
 
 
+=== first run settings:
+hidden_layer_sizes = (100,)
+activation = "relu"
+NUM_EPOCHS = 20
+
+=== epoch output:
+(100,)
+training over minibatches...
+epoch 0
+43it [02:25,  3.38s/it]
+validation loss 5.673772747087653
+validation accuracy 0.1490015360983103
+epoch 1
+43it [01:53,  2.63s/it]
+validation loss 5.367553918159127
+validation accuracy 0.1674347158218126
+epoch 2
+43it [02:01,  2.83s/it]
+validation loss 5.1022911279873
+validation accuracy 0.17767537122375832
+epoch 3
+43it [01:57,  2.73s/it]
+validation loss 4.83392654723183
+validation accuracy 0.1822836661546339
+epoch 4
+43it [01:54,  2.66s/it]
+validation loss 4.583922769408521
+validation accuracy 0.19098822324628775
+epoch 5
+43it [01:56,  2.70s/it]
+validation loss 4.387618346645552
+validation accuracy 0.21044546850998463
+
+
+(50,)
+training over minibatches...
+epoch 0
+0it [00:00, ?it/s]
+43it [01:36,  2.24s/it]
+validation loss 5.845773987102755
+validation accuracy 0.14746543778801843
+epoch 1
+43it [01:34,  2.20s/it]
+validation loss 5.591544992461834
+validation accuracy 0.16026625704045058
+epoch 2
+43it [01:35,  2.22s/it]
+validation loss 5.403317041608264
+validation accuracy 0.16641065028161803
+epoch 3
+43it [01:36,  2.25s/it]
+validation loss 5.241286760579022
+validation accuracy 0.17204301075268819
+epoch 4
+43it [01:41,  2.35s/it]
+validation loss 5.0899715108054115
+validation accuracy 0.17972350230414746
+epoch 5
+43it [01:37,  2.26s/it]
+validation loss 4.964319278431381
+validation accuracy 0.17613927291346645
+
+
+
+(50, 50)
+training over minibatches...
+epoch 0
+43it [01:34,  2.19s/it]
+validation loss 5.894842985483696
+validation accuracy 0.14951356886840758
+epoch 1
+43it [01:27,  2.03s/it]
+validation loss 5.64352868939637
+validation accuracy 0.16026625704045058
+epoch 2
+43it [01:32,  2.16s/it]
+validation loss 5.458125318263551
+validation accuracy 0.1638504864311316
+epoch 3
+43it [01:28,  2.06s/it]
+validation loss 5.318215301873857
+validation accuracy 0.16897081413210446
+epoch 4
+43it [01:31,  2.12s/it]
+validation loss 5.173233173333989
+validation accuracy 0.1679467485919099
+epoch 5
+43it [01:34,  2.21s/it]
+validation loss 5.043572191781222
+validation accuracy 0.17665130568356374
+
+===
+test loss 5.903850438815469
+test accuracy 0.17655100886290778
+
+===
+word 78 ``
+word 32 but
+word 5 the
+word 15 it
+word 17 he
+word 10 in
+word 7 and
+word 2 <UNK>
+word 56 she
+word 19 i
+word 41 this
+word 11 a
+word 75 if
+word 64 there
+word 34 at
+word 37 they
+word 14 for
+word 145 such
+word 27 as
+word 70 when
+
+===
+40.9513067588274
+39.06427828148267
+
+
+===
+## Here you'll run negative_log_probability_for_sequence on the elements of the lists sequences and sequences_shuffled.
+real_bits = [negative_log_probability_for_sequence(clf, embeddings, vocabulary, index_to_word ,s)
+             for s in sequences]
+shuffled_bits = [negative_log_probability_for_sequence(clf, embeddings, vocabulary, index_to_word, s)
+                 for s in sequences_shuffled]
+
+real_bits = np.array(real_bits)
+shuffled_bits = np.array(shuffled_bits)
+num_tokens = sum(len(s) + 1 for s in sequences)   # +1 for </s>
+
+print("REAL     total bits:", real_bits.sum(), " avg/sentence:", real_bits.mean(), " bits/word:", real_bits.sum() / num_tokens)
+print("SHUFFLED total bits:", shuffled_bits.sum(), " avg/sentence:", shuffled_bits.mean(), " bits/word:", shuffled_bits.sum() / num_tokens)
+print("real < shuffled for", np.sum(real_bits < shuffled_bits), "of", len(real_bits), "sentences")
+
+===
+===
+on a standby good influence to investigation have been able in this corporation , <UNK> .
+distillers steichen , a apostolic loose , <UNK> algerian laugh '' ? ?
+the the house around and even possibly they knew one charles men who quite her her tales .
+far , of an large year , they interviewed <UNK> <UNK> put .
+but unless they looked .
+a observations ; ;
+`` why how that you have argument .
+it was given to another peremptory .
+with a permission be then tonight and the prestige of conditioned for their floor in publication , picasso had the friend rather that the national bank of church , conscience , was , some many notices will say make a bit later until with a new way swear from
+for the big condition , for records symbols in economists .
+
+===
+===
+20 epochs:
+
+training over minibatches...
+epoch 0
+43it [01:55,  2.69s/it]
+validation loss 5.6774681348229725
+validation accuracy 0.15104966717869944
+epoch 1
+43it [01:53,  2.64s/it]
+validation loss 5.403367762969559
+validation accuracy 0.16180235535074244
+epoch 2
+43it [01:51,  2.60s/it]
+validation loss 5.114889629664946
+validation accuracy 0.1710189452124936
+epoch 3
+43it [01:56,  2.72s/it]
+validation loss 4.86889176432396
+validation accuracy 0.1746031746031746
+epoch 4
+43it [01:53,  2.64s/it]
+validation loss 4.643167191337769
+validation accuracy 0.18074756784434204
+epoch 5
+43it [01:54,  2.67s/it]
+validation loss 4.436887677741847
+validation accuracy 0.19252432155657961
+epoch 6
+43it [01:54,  2.65s/it]
+validation loss 4.304960794949733
+validation accuracy 0.20686123911930362
+epoch 7
+43it [01:55,  2.68s/it]
+validation loss 4.211718921650651
+validation accuracy 0.2114695340501792
+epoch 8
+43it [01:53,  2.63s/it]
+validation loss 4.164018566845261
+validation accuracy 0.22068612391193038
+epoch 9
+43it [01:48,  2.53s/it]
+validation loss 4.102387155574769
+validation accuracy 0.2160778289810548
+epoch 10
+43it [01:45,  2.45s/it]
+validation loss 4.048277185836429
+validation accuracy 0.22068612391193038
+epoch 11
+43it [01:44,  2.44s/it]
+validation loss 4.015135268937832
+validation accuracy 0.22375832053251407
+epoch 12
+43it [01:44,  2.43s/it]
+validation loss 3.9699340598231943
+validation accuracy 0.23143881208397338
+epoch 13
+43it [01:48,  2.51s/it]
+validation loss 3.933348322228087
+validation accuracy 0.23195084485407066
+epoch 14
+43it [01:50,  2.58s/it]
+validation loss 3.9166267256256333
+validation accuracy 0.2350230414746544
+epoch 15
+43it [01:53,  2.64s/it]
+validation loss 3.893927663554256
+validation accuracy 0.2263184843830005
+epoch 16
+43it [01:53,  2.65s/it]
+validation loss 3.864805178291899
+validation accuracy 0.22836661546338966
+epoch 17
+43it [01:51,  2.59s/it]
+validation loss 3.856779618092909
+validation accuracy 0.22990271377368152
+epoch 18
+43it [01:54,  2.66s/it]
+validation loss 3.8313453650500877
+validation accuracy 0.23758320532514082
+epoch 19
+43it [01:59,  2.79s/it]
+validation loss 3.808949953616947
+validation accuracy 0.23655913978494625
+
+test loss 6.6351032830287275
+test accuracy 0.17287384499339997
